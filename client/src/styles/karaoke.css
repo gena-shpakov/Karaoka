@@ -1884,3 +1884,51 @@ body {
 .lyrics-word.unsynced {
   color: inherit;
 }
+
+
+/* =====================================
+   COMPACT KARAOKE LYRICS
+===================================== */
+
+/* Колонка з текстом */
+.karaoke-lyrics-column {
+  min-height: 0;
+  max-height: calc(100vh - 100px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Внутрішнє вікно тексту */
+.lyrics-container {
+  height: 420px;
+  max-height: 55vh;
+  min-height: 250px;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* Не дозволяємо внутрішній прокрутці
+   впливати на зовнішню сторінку */
+.lyrics-container {
+  touch-action: pan-y;
+}
+
+/* Адаптація для невеликих екранів */
+@media (max-width: 850px) {
+  .karaoke-lyrics-column {
+    max-height: none;
+  }
+
+  .lyrics-container {
+    height: 350px;
+    max-height: 45vh;
+  }
+}

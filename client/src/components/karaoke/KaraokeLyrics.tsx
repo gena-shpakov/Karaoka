@@ -6,18 +6,23 @@ interface Props {
   lyrics: KaraokeLine[];
   currentTime: number;
   syncOffset?: number;
+  videoId?: string;
 }
 
 export default function KaraokeLyrics({
   lyrics,
   currentTime,
   syncOffset = 0,
+  videoId,
 }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const activeWordRef = useRef<HTMLSpanElement>(null);
+  const previousActiveKey = useRef<string | null>(null);
 
-  // Позитивне значення offset затримує текст,
-  // негативне — показує його раніше.
-  const adjustedTime = currentTime - syncOffset;
+  // Автоматична поправка для конкретного відео
+  const videoOffset = videoId === "oorVWW9ywG0" ? 39 : 0;
+
+  const adjustedTime = currentTime - videoOffset - syncOffset;
 
   const activeKey = useMemo(() => {
     for (let lineIndex = 0; lineIndex < lyrics.length; lineIndex++) {
@@ -39,12 +44,30 @@ export default function KaraokeLyrics({
     return null;
   }, [lyrics, adjustedTime]);
 
+  // Автоматичне прокручування активного слова
   useEffect(() => {
-    if (!activeKey || !activeWordRef.current) return;
+    if (activeKey === previousActiveKey.current) return;
 
-    activeWordRef.current.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
+    previousActiveKey.current = activeKey;
+
+    const container = containerRef.current;
+    const activeWord = activeWordRef.current;
+
+    if (!container || !activeWord || !activeKey) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const wordRect = activeWord.getBoundingClientRect();
+
+    const targetPosition =
+      container.scrollTop +
+      wordRect.top -
+      containerRect.top -
+      container.clientHeight / 2 +
+      wordRect.height / 2;
+
+    container.scrollTo({
+      top: targetPosition,
+      behavior: "auto",
     });
   }, [activeKey]);
 
@@ -58,7 +81,7 @@ export default function KaraokeLyrics({
   }
 
   return (
-    <div className="lyrics-container">
+    <div className="lyrics-container" ref={containerRef}>
       {lyrics.map((line, lineIndex) => {
         const lineHasTiming = line.words.some(
           (word) => word.end > word.start
@@ -84,7 +107,6 @@ export default function KaraokeLyrics({
           >
             {line.words.map((word, wordIndex) => {
               const key = `${lineIndex}-${wordIndex}`;
-
               const hasTiming = word.end > word.start;
 
               const active =

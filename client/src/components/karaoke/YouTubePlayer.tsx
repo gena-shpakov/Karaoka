@@ -5,7 +5,6 @@ import { Maximize, Minimize } from "lucide-react";
 
 import KaraokeLyrics from "./KaraokeLyrics";
 import KaraokeControls from "./KaraokeControls";
-import SyncSettings from "./SyncSettings";
 
 import type { KaraokeLine } from "../../types/karaoke";
 
@@ -52,7 +51,6 @@ export default function YouTubePlayer({
   const [volume, setVolume] = useState(80);
   const [error, setError] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [syncOffset, setSyncOffset] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -199,11 +197,6 @@ export default function YouTubePlayer({
             onVolumeChange={(value) => changeVolume(value * 100)}
           />
 
-          <SyncSettings
-            offset={syncOffset}
-            onChange={setSyncOffset}
-          />
-
           <button
             className="fullscreen-button"
             onClick={toggleFullscreen}
@@ -228,7 +221,7 @@ export default function YouTubePlayer({
           <KaraokeLyrics
             lyrics={lyrics}
             currentTime={currentTime}
-            syncOffset={syncOffset}
+            videoId={videoId}
           />
         </div>
       </div>

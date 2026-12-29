@@ -1,4 +1,4 @@
-
+import { parse as parseYaml } from "yaml";
 import type {
   KaraokeLine,
   KaraokeWord,
@@ -36,15 +36,23 @@ function calculateScore(
 
   let score = 0;
 
+  // Відповідність назви композиції
   if (track === requestedTrack) score += 100;
   else if (track.includes(requestedTrack)) score += 60;
   else if (requestedTrack.includes(track)) score += 40;
 
+  // Відповідність виконавця
   if (artist === requestedArtist) score += 100;
   else if (artist.includes(requestedArtist)) score += 50;
 
-  if (result.syncedLyrics) score += 20;
-  if (result.plainLyrics) score += 5;
+  // Якість синхронізації
+  if (result.lyricsfile && result.hasWordSync) {
+    score += 50;
+  } else if (result.syncedLyrics) {
+    score += 20;
+  } else if (result.plainLyrics) {
+    score += 5;
+  }
 
   return score;
 }
@@ -127,13 +135,34 @@ export function selectBestLyrics(
     };
   }
 
-  const best = [...results].sort((a, b) => {
-    const score = (item: LyricsResult) =>
-      item.syncedLyrics ? 2 : item.plainLyrics ? 1 : 0;
+  // Сортуємо результати за якістю синхронізації
+  const sorted = [...results].sort((a, b) => {
+    const getPriority = (item: LyricsResult) => {
+      if (item.lyricsfile && item.hasWordSync) return 3;
+      if (item.syncedLyrics) return 2;
+      if (item.plainLyrics) return 1;
+      return 0;
+    };
 
-    return score(b) - score(a);
-  })[0];
+    return getPriority(b) - getPriority(a);
+  });
 
+  const best = sorted[0];
+
+  // Word-sync
+  if (best.lyricsfile && best.hasWordSync) {
+    const parsedLyrics = parseWordSyncedLyrics(best.lyricsfile);
+
+    if (parsedLyrics.length > 0) {
+      return {
+        result: best,
+        status: "word-synced",
+        message: "Знайдено послівну синхронізацію.",
+      };
+    }
+  }
+
+  // Line-sync
   if (best.syncedLyrics) {
     return {
       result: best,
@@ -142,6 +171,7 @@ export function selectBestLyrics(
     };
   }
 
+  // Звичайний текст
   if (best.plainLyrics) {
     return {
       result: best,
@@ -215,6 +245,69 @@ export function parseSyncedLyrics(
     return { words: [word] };
   });
 }
+
+
+interface WordSyncYaml {
+  text?: string;
+  start_ms?: number;
+}
+
+interface LineSyncYaml {
+  text?: string;
+  start_ms?: number;
+  end_ms?: number;
+  words?: WordSyncYaml[];
+}
+
+interface LyricsFileYaml {
+  lines?: LineSyncYaml[];
+}
+
+export function parseWordSyncedLyrics(
+  input: string
+): KaraokeLine[] {
+  try {
+    const data = parseYaml(input) as LyricsFileYaml;
+
+    if (!Array.isArray(data?.lines)) {
+      return [];
+    }
+
+    return data.lines.map((line) => {
+      const sourceWords = Array.isArray(line.words)
+        ? line.words
+        : [];
+
+      const words: KaraokeWord[] = sourceWords
+        .filter(
+          (word) =>
+            typeof word.text === "string" &&
+            typeof word.start_ms === "number"
+        )
+        .map((word, index, allWords) => {
+          const start = word.start_ms! / 1000;
+
+          const next = allWords[index + 1];
+
+          const end = next
+            ? next.start_ms! / 1000
+            : (line.end_ms ?? word.start_ms! + 1000) / 1000;
+
+          return {
+            text: word.text!,
+            start,
+            end: Math.max(start + 0.05, end),
+          };
+        });
+
+      return { words };
+    }).filter((line) => line.words.length > 0);
+  } catch (error) {
+    console.error("Помилка парсингу word-synced lyrics:", error);
+    return [];
+  }
+}
+
 
 
 export function parsePlainLyrics(

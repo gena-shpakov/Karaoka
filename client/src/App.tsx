@@ -11,12 +11,14 @@ import {
 } from "./services/media.service";
 
 import {
-  searchLyrics,
   selectBestLyrics,
   parseLyrics,
   parseSyncedLyrics,
   parsePlainLyrics,
+  parseWordSyncedLyrics,
 } from "./services/lyrics.service";
+
+import { smartSearchLyrics } from "./services/search.service";
 
 import type {
   LyricsResult,
@@ -56,47 +58,85 @@ function App() {
   // ПОШУК ТЕКСТУ
   // =====================================
 
-  const handleSearchLyrics = async (
-    searchTrackName = trackName,
-    searchArtistName = artistName
-  ) => {
-    if (!searchTrackName.trim() && !searchArtistName.trim()) {
-      setSearchError("Введи назву пісні або виконавця.");
-      return;
-    }
+  // =====================================
+// РОЗУМНИЙ ПОШУК ТЕКСТУ
+// =====================================
 
-    setSearching(true);
-    setSearchError("");
-    setResults([]);
+const handleSearchLyrics = async (
+  searchTrackName = trackName,
+  searchArtistName = artistName
+) => {
+  if (!searchTrackName.trim() && !searchArtistName.trim()) {
+    setSearchError("Введи назву пісні або виконавця.");
+    return;
+  }
 
-    try {
-      const data = await searchLyrics(
-        searchTrackName,
-        searchArtistName
-      );
+  setSearching(true);
+  setSearchError("");
+  setResults([]);
 
-      setResults(data);
+  try {
+    // Використовуємо новий багаторівневий пошук
+    const data = await smartSearchLyrics({
+      trackName: searchTrackName,
+      artistName: searchArtistName,
+    });
 
-      const selection = selectBestLyrics(data);
+    console.log("SMART SEARCH RESULTS:", data);
 
-      setLyricsStatus(selection.status);
-      setLyricsStatusMessage(selection.message);
+    setResults(data);
 
-      if (selection.result) {
-        selectLyrics(selection.result);
-      } else {
-        setSearchError(
-          "Текст не знайдено. Спробуй змінити назву або виконавця."
-        );
-      }
-    } catch {
+    console.log("LYRICS CANDIDATES:", data.map((item) => ({
+  trackName: item.trackName,
+  artistName: item.artistName,
+  hasWordSync: item.hasWordSync,
+  duration: item.duration,
+  firstWord: item.lyricsfile
+    ? parseWordSyncedLyrics(item.lyricsfile)[0]?.words[0]
+    : null,
+})));
+
+    // Визначаємо найкращий результат
+    const selection = selectBestLyrics(data);
+
+    if (selection.result?.lyricsfile) {
+  const parsed = parseWordSyncedLyrics(
+    selection.result.lyricsfile
+  );
+
+  console.table(
+    parsed.slice(0, 5).flatMap((line) =>
+      line.words.map((word) => ({
+        word: word.text,
+        start: word.start.toFixed(2),
+        end: word.end.toFixed(2),
+      }))
+    )
+  );
+}
+
+    if (selection.result) {
+      selectLyrics(selection.result);
+    } else {
+      setLyricsStatus("not-found");
+      setLyricsStatusMessage("Текст пісні не знайдено.");
+
       setSearchError(
-        "Не вдалося виконати пошук. Перевір підключення до інтернету."
+        "Не вдалося знайти текст. Спробуй іншу назву або виконавця."
       );
-    } finally {
-      setSearching(false);
     }
-  };
+  } catch (err) {
+    console.error("SMART SEARCH ERROR:", err);
+
+    setSearchError(
+      err instanceof Error
+        ? err.message
+        : "Не вдалося виконати пошук. Перевір підключення до інтернету."
+    );
+  } finally {
+    setSearching(false);
+  }
+};
 
   // =====================================
   // ОТРИМАННЯ ІНФОРМАЦІЇ З YOUTUBE
@@ -137,41 +177,57 @@ function App() {
   // =====================================
 
   const selectLyrics = (result: LyricsResult) => {
-    const selectedLyrics: KaraokeLine[] = result.syncedLyrics
-      ? parseSyncedLyrics(result.syncedLyrics)
-      : result.plainLyrics
-        ? parsePlainLyrics(result.plainLyrics)
-        : [];
+  let selectedLyrics: KaraokeLine[] = [];
+  let selectedStatus: LyricsStatus = "not-found";
+  let selectedMessage = "Текст відсутній.";
 
-    setLyrics(selectedLyrics);
+  // 1. Пріоритет — послівна синхронізація
+  if (result.lyricsfile && result.hasWordSync) {
+    const wordLyrics = parseWordSyncedLyrics(result.lyricsfile);
 
-    setLyricsInput(
-      result.syncedLyrics || result.plainLyrics || ""
-    );
+    if (wordLyrics.length > 0) {
+      selectedLyrics = wordLyrics;
+      selectedStatus = "word-synced";
+      selectedMessage = "Знайдено послівну синхронізацію.";
+    }
+  }
 
-    setTitle(`${result.trackName} — ${result.artistName}`);
+  // 2. Якщо word-sync недоступний — синхронізація рядків
+  if (
+    selectedLyrics.length === 0 &&
+    result.syncedLyrics
+  ) {
+    selectedLyrics = parseSyncedLyrics(result.syncedLyrics);
+    selectedStatus = "line-synced";
+    selectedMessage = "Знайдено синхронізований текст рядків.";
+  }
 
-    setTrackName(result.trackName);
-    setArtistName(result.artistName);
-      
-    setError("");
+  // 3. Звичайний текст без часових міток
+  if (
+    selectedLyrics.length === 0 &&
+    result.plainLyrics
+  ) {
+    selectedLyrics = parsePlainLyrics(result.plainLyrics);
+    selectedStatus = "plain";
+    selectedMessage = "Текст знайдено. Потрібна синхронізація.";
+  }
 
-    setLyricsStatus(
-      result.syncedLyrics
-        ? "line-synced"
-        : result.plainLyrics
-          ? "plain"
-          : "not-found"
-    );
+  setLyrics(selectedLyrics);
 
-    setLyricsStatusMessage(
-      result.syncedLyrics
-        ? "Знайдено синхронізований текст рядків."
-        : result.plainLyrics
-          ? "Текст знайдено. Потрібна синхронізація."
-          : "Текст відсутній."
-    );
-  };
+  setLyricsInput(
+    result.syncedLyrics || result.plainLyrics || ""
+  );
+
+  setTitle(`${result.trackName} — ${result.artistName}`);
+
+  setTrackName(result.trackName);
+  setArtistName(result.artistName);
+
+  setError("");
+
+  setLyricsStatus(selectedStatus);
+  setLyricsStatusMessage(selectedMessage);
+};
 
   // =====================================
   // ЗАВАНТАЖЕННЯ КОМПОЗИЦІЇ
@@ -435,15 +491,24 @@ function App() {
                     <span>{result.artistName}</span>
 
                     <small>
-                      {result.syncedLyrics
-                        ? "Є синхронізований текст"
-                        : result.plainLyrics
-                          ? "Є звичайний текст"
-                          : "Текст відсутній"}
+                      {result.lyricsfile && result.hasWordSync
+                        ? "✓ Послівна синхронізація"
+                        : result.syncedLyrics
+                          ? "✓ Синхронізація рядків"
+                          : result.plainLyrics
+                            ? "Звичайний текст"
+                            : "Текст відсутній"}
                     </small>
+
+                    {result.duration > 0 && (
+                      <small>
+                        Тривалість: {Math.floor(result.duration / 60)}:
+                        {String(result.duration % 60).padStart(2, "0")}
+                      </small>
+                    )}
                   </button>
-                ))}
-              </div>
+  ))}
+</div>
             </div>
 
             <div className="settings-divider" />

@@ -37,3 +37,16 @@ export interface LyricsSelection {
   status: LyricsStatus;
   message: string;
 }
+
+export interface LyricsResult {
+  id: number;
+  trackName: string;
+  artistName: string;
+  albumName: string;
+  duration: number;
+  instrumental: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
+  lyricsfile?: string | null;
+  hasWordSync?: boolean;
+}

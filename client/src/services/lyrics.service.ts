@@ -160,24 +160,41 @@ export function selectBestLyrics(
 // Парсинг синхронізованого LRC.
 // Зберігаємо часові мітки рядків, не вигадуємо
 // часові мітки окремих слів.
+
 export function parseSyncedLyrics(
   input: string
 ): KaraokeLine[] {
   const entries: { time: number; text: string }[] = [];
 
-  for (const line of input.split("\n")) {
-    const match = line.match(
-      /^\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)$/
-    );
+  for (const line of input.split(/\r?\n/)) {
+    const matches = [
+      ...line.matchAll(
+        /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g
+      ),
+    ];
 
-    if (!match) continue;
+    if (matches.length === 0) continue;
 
-    const time =
-      Number(match[1]) * 60 + Number(match[2]);
+    const text = line
+      .replace(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g, "")
+      .trim();
 
-    const text = match[3].trim();
+    if (!text) continue;
 
-    if (text) entries.push({ time, text });
+    for (const match of matches) {
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const fraction = match[3] ?? "0";
+
+      // [mm:ss.xx] або [mm:ss.xxx]
+      const decimal = Number(`0.${fraction}`);
+
+      const time = minutes * 60 + seconds + decimal;
+
+      if (Number.isFinite(time)) {
+        entries.push({ time, text });
+      }
+    }
   }
 
   entries.sort((a, b) => a.time - b.time);
@@ -187,7 +204,7 @@ export function parseSyncedLyrics(
 
     const end = next
       ? Math.max(entry.time + 0.1, next.time)
-      : entry.time + 3;
+      : entry.time + 5;
 
     const word: KaraokeWord = {
       text: entry.text,
@@ -198,6 +215,7 @@ export function parseSyncedLyrics(
     return { words: [word] };
   });
 }
+
 
 export function parsePlainLyrics(
   input: string

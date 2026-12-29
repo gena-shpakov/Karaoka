@@ -1,7 +1,10 @@
+
 import { useEffect, useRef, useState } from "react";
 import type { KaraokeLine } from "../../types/karaoke";
+
 import KaraokeLyrics from "./KaraokeLyrics";
 import KaraokeControls from "./KaraokeControls";
+import SyncSettings from "./SyncSettings";
 
 interface Props {
   audioUrl: string;
@@ -21,6 +24,7 @@ export default function KaraokePlayer({
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.8);
   const [error, setError] = useState("");
+  const [syncOffset, setSyncOffset] = useState(0);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -102,6 +106,7 @@ export default function KaraokePlayer({
       <KaraokeLyrics
         lyrics={lyrics}
         currentTime={currentTime}
+        syncOffset={syncOffset}
       />
 
       {error && (
@@ -118,6 +123,11 @@ export default function KaraokePlayer({
         onPlayPause={togglePlayback}
         onSeek={seek}
         onVolumeChange={changeVolume}
+      />
+
+      <SyncSettings
+        offset={syncOffset}
+        onChange={setSyncOffset}
       />
     </section>
   );

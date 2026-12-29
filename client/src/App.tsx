@@ -270,57 +270,6 @@ function App() {
         </div>
       </header>
 
-      {/* HERO */}
-
-      <section className="hero">
-        <div className="hero-decoration hero-decoration-one" />
-        <div className="hero-decoration hero-decoration-two" />
-
-        <span className="hero-label">
-          <span className="hero-label-line" />
-          ТВОЯ ОСОБИСТА КАРАОКЕ-СЦЕНА
-          <span className="hero-label-line" />
-        </span>
-
-        <h1>
-          Відчуй музику.
-          <br />
-          <span>Заспівай своє.</span>
-        </h1>
-
-        <p>
-          Улюблені пісні, знайомі слова та незабутні моменти.
-          <br />
-          Створи власну музичну атмосферу!
-        </p>
-
-        <div className="hero-features">
-          <span>
-            <span>♫</span> Улюблені хіти
-          </span>
-
-          <span>
-            <span>♪</span> Синхронізація тексту
-          </span>
-
-          <span>
-            <span>♥</span> Співай разом
-          </span>
-        </div>
-
-        <div className="sound-wave" aria-hidden="true">
-          {Array.from({ length: 35 }, (_, i) => (
-            <span
-              key={i}
-              style={{
-                animationDelay: `${i * 0.045}s`,
-                height: `${12 + ((i * 17) % 35)}px`,
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
       {/* MAIN WORKSPACE */}
 
       <section className="karaoke-workspace">

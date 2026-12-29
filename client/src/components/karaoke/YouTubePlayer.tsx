@@ -148,10 +148,10 @@ export default function YouTubePlayer({
 
   return (
     <section
-  ref={stageRef}
-  className={`karaoke-player karaoke-stage ${
-    isFullscreen ? "fullscreen" : ""
-  }`}
+      ref={stageRef}
+      className={`karaoke-player karaoke-stage ${
+        isFullscreen ? "fullscreen" : ""
+      }`}
 >
       <div className="karaoke-layout">
 
